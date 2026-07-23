@@ -1,0 +1,55 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ExpenseController;
+use App\Http\Controllers\Api\LinkController;
+use App\Http\Controllers\Api\PurchaseController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SaleController;
+use App\Http\Controllers\Api\UserController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::put('/me/password', [AuthController::class, 'updatePassword']);
+
+    Route::get('/links', [LinkController::class, 'index']);
+    Route::get('/links/{link}', [LinkController::class, 'show']);
+    Route::post('/links/{link}/sell', [LinkController::class, 'sell']);
+    Route::post('/links/{link}/reserve', [LinkController::class, 'reserve']);
+
+    Route::get('/sales', [SaleController::class, 'index']);
+    Route::get('/sales/{sale}', [SaleController::class, 'show']);
+
+    Route::get('/expenses', [ExpenseController::class, 'index']);
+    Route::post('/expenses', [ExpenseController::class, 'store']);
+    Route::put('/expenses/{expense}', [ExpenseController::class, 'update']);
+    Route::delete('/expenses/{expense}', [ExpenseController::class, 'destroy']);
+    Route::get('/expenses/{expense}/receipt', [ExpenseController::class, 'receipt']);
+
+    Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::get('/reports/sales', [ReportController::class, 'sales']);
+    Route::get('/reports/expenses', [ReportController::class, 'expenses']);
+
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/users', [UserController::class, 'index']);
+        Route::post('/users', [UserController::class, 'store']);
+        Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive']);
+        Route::patch('/users/{user}/reset-password', [UserController::class, 'resetPassword']);
+
+        Route::post('/links', [LinkController::class, 'store']);
+        Route::put('/links/{link}', [LinkController::class, 'update']);
+        Route::delete('/links/{link}', [LinkController::class, 'destroy']);
+
+        Route::post('/sales/{sale}/cancel', [SaleController::class, 'cancel']);
+
+        Route::get('/purchases', [PurchaseController::class, 'index']);
+        Route::post('/purchases', [PurchaseController::class, 'store']);
+        Route::get('/purchases/{purchase}/receipt', [PurchaseController::class, 'receipt']);
+    });
+});

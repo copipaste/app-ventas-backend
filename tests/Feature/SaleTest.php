@@ -1,0 +1,139 @@
+<?php
+
+use App\Enums\LinkState;
+use App\Enums\SaleStatus;
+use App\Models\AuditLog;
+use App\Models\DigitalLink;
+use App\Models\Sale;
+use App\Models\User;
+
+it('sells an available link and marks it as sold', function () {
+    $seller = User::factory()->create();
+    $link = DigitalLink::factory()->create();
+
+    $response = $this->actingAs($seller, 'sanctum')->postJson("/api/links/{$link->id}/sell", [
+        'price' => 45.5,
+        'observation' => 'Pagado por transferencia',
+    ]);
+
+    $response->assertCreated();
+    expect($link->fresh()->state)->toBe(LinkState::Sold);
+    expect($link->fresh()->sold_by)->toBe($seller->id);
+    expect(AuditLog::where('action', 'sale.completed')->exists())->toBeTrue();
+});
+
+it('lets an admin sell a link too, not only sellers', function () {
+    $admin = User::factory()->admin()->create();
+    $link = DigitalLink::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')->postJson("/api/links/{$link->id}/sell", [
+        'price' => 30,
+    ])->assertCreated();
+});
+
+it('rejects selling a link that is already sold', function () {
+    $seller = User::factory()->create();
+    $link = DigitalLink::factory()->sold()->create();
+
+    $this->actingAs($seller, 'sanctum')->postJson("/api/links/{$link->id}/sell", [
+        'price' => 20,
+    ])->assertStatus(409);
+});
+
+it('rejects a sale price of zero', function () {
+    $seller = User::factory()->create();
+    $link = DigitalLink::factory()->create();
+
+    $this->actingAs($seller, 'sanctum')->postJson("/api/links/{$link->id}/sell", [
+        'price' => 0,
+    ])->assertStatus(422);
+});
+
+it('rejects a negative sale price', function () {
+    $seller = User::factory()->create();
+    $link = DigitalLink::factory()->create();
+
+    $this->actingAs($seller, 'sanctum')->postJson("/api/links/{$link->id}/sell", [
+        'price' => -10,
+    ])->assertStatus(422);
+});
+
+it('does not let the same link be sold twice even when both requests start from the same available state', function () {
+    $link = DigitalLink::factory()->create();
+    $sellerA = User::factory()->create();
+    $sellerB = User::factory()->create();
+
+    // Ambos "vendedores" cargan el enlace de forma independiente mientras
+    // todavía está disponible, simulando que lo ven al mismo tiempo.
+    $linkForA = DigitalLink::find($link->id);
+    $linkForB = DigitalLink::find($link->id);
+
+    $responseA = $this->actingAs($sellerA, 'sanctum')->postJson("/api/links/{$linkForA->id}/sell", ['price' => 50]);
+    $responseB = $this->actingAs($sellerB, 'sanctum')->postJson("/api/links/{$linkForB->id}/sell", ['price' => 60]);
+
+    $responseA->assertCreated();
+    $responseB->assertStatus(409);
+    expect(Sale::count())->toBe(1);
+    expect($link->fresh()->sold_by)->toBe($sellerA->id);
+});
+
+it('lets a seller see only their own sales', function () {
+    $sellerA = User::factory()->create();
+    $sellerB = User::factory()->create();
+    Sale::factory()->create(['seller_id' => $sellerA->id]);
+    Sale::factory()->create(['seller_id' => $sellerB->id]);
+
+    $response = $this->actingAs($sellerA, 'sanctum')->getJson('/api/sales');
+
+    $response->assertOk();
+    expect($response->json())->toHaveCount(1);
+});
+
+it('forbids a seller from viewing another sellers sale', function () {
+    $sellerA = User::factory()->create();
+    $sellerB = User::factory()->create();
+    $sale = Sale::factory()->create(['seller_id' => $sellerB->id]);
+
+    $this->actingAs($sellerA, 'sanctum')->getJson("/api/sales/{$sale->id}")->assertStatus(403);
+});
+
+it('lets an admin cancel a sale with a reason and revert the link to available', function () {
+    $admin = User::factory()->admin()->create();
+    $link = DigitalLink::factory()->sold()->create();
+    $sale = Sale::factory()->create(['digital_link_id' => $link->id]);
+
+    $response = $this->actingAs($admin, 'sanctum')->postJson("/api/sales/{$sale->id}/cancel", [
+        'reason' => 'Cliente pidió reembolso',
+    ]);
+
+    $response->assertOk();
+    expect($sale->fresh()->status)->toBe(SaleStatus::Cancelled);
+    expect($sale->fresh()->cancelled_by)->toBe($admin->id);
+    expect($link->fresh()->state)->toBe(LinkState::Available);
+    expect($link->fresh()->sold_by)->toBeNull();
+});
+
+it('requires a reason to cancel a sale', function () {
+    $admin = User::factory()->admin()->create();
+    $sale = Sale::factory()->create();
+
+    $this->actingAs($admin, 'sanctum')->postJson("/api/sales/{$sale->id}/cancel", [])->assertStatus(422);
+});
+
+it('forbids a seller from cancelling a sale', function () {
+    $seller = User::factory()->create();
+    $sale = Sale::factory()->create(['seller_id' => $seller->id]);
+
+    $this->actingAs($seller, 'sanctum')->postJson("/api/sales/{$sale->id}/cancel", [
+        'reason' => 'Intento no autorizado',
+    ])->assertStatus(403);
+});
+
+it('blocks cancelling a sale that was already cancelled', function () {
+    $admin = User::factory()->admin()->create();
+    $sale = Sale::factory()->create(['status' => SaleStatus::Cancelled]);
+
+    $this->actingAs($admin, 'sanctum')->postJson("/api/sales/{$sale->id}/cancel", [
+        'reason' => 'Otro intento',
+    ])->assertStatus(409);
+});
