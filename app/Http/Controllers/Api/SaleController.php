@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\CancelSaleAction;
+use App\Http\Controllers\Concerns\HandlesReceipts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Sale\CancelSaleRequest;
 use App\Http\Resources\SaleResource;
@@ -11,6 +12,8 @@ use Illuminate\Http\Request;
 
 class SaleController extends Controller
 {
+    use HandlesReceipts;
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -49,5 +52,12 @@ class SaleController extends Controller
         $cancelled = $action->execute($sale, $request->user(), $request->validated()['reason']);
 
         return new SaleResource($cancelled->load(['digitalLink', 'seller', 'canceller']));
+    }
+
+    public function receipt(Request $request, Sale $sale)
+    {
+        $this->authorize('view', $sale);
+
+        return $this->streamReceipt($sale->receipt_path);
     }
 }

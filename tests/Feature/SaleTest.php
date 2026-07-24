@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\DigitalLink;
 use App\Models\Sale;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 it('sells an available link and marks it as sold', function () {
     $seller = User::factory()->create();
@@ -136,4 +138,46 @@ it('blocks cancelling a sale that was already cancelled', function () {
     $this->actingAs($admin, 'sanctum')->postJson("/api/sales/{$sale->id}/cancel", [
         'reason' => 'Otro intento',
     ])->assertStatus(409);
+});
+
+it('stores an uploaded payment receipt when selling a link and serves it only to the owner or admin', function () {
+    Storage::fake('local');
+    $seller = User::factory()->create();
+    $otherSeller = User::factory()->create();
+    $link = DigitalLink::factory()->create();
+
+    $response = $this->actingAs($seller, 'sanctum')->post("/api/links/{$link->id}/sell", [
+        'price' => 50,
+        'receipt' => UploadedFile::fake()->image('comprobante.jpg'),
+    ]);
+
+    $response->assertCreated();
+    expect($response->json('has_receipt'))->toBeTrue();
+
+    $sale = Sale::where('digital_link_id', $link->id)->firstOrFail();
+    Storage::disk('local')->assertExists($sale->receipt_path);
+
+    $this->actingAs($seller, 'sanctum')->get("/api/sales/{$sale->id}/receipt")->assertOk();
+    $this->actingAs($otherSeller, 'sanctum')->get("/api/sales/{$sale->id}/receipt")->assertStatus(403);
+});
+
+it('sells a link without a receipt just fine', function () {
+    $seller = User::factory()->create();
+    $link = DigitalLink::factory()->create();
+
+    $response = $this->actingAs($seller, 'sanctum')->postJson("/api/links/{$link->id}/sell", ['price' => 50]);
+
+    $response->assertCreated();
+    expect($response->json('has_receipt'))->toBeFalse();
+});
+
+it('rejects a sale receipt with an invalid file type', function () {
+    Storage::fake('local');
+    $seller = User::factory()->create();
+    $link = DigitalLink::factory()->create();
+
+    $this->actingAs($seller, 'sanctum')->post("/api/links/{$link->id}/sell", [
+        'price' => 50,
+        'receipt' => UploadedFile::fake()->create('script.exe', 10),
+    ])->assertStatus(422);
 });

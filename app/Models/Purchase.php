@@ -22,8 +22,9 @@ class Purchase extends Model
         ];
     }
 
+    /** withTrashed: si el responsable ya fue eliminado, la compra sigue mostrando quién la hizo. */
     public function responsible(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'responsible_user_id');
+        return $this->belongsTo(User::class, 'responsible_user_id')->withTrashed();
     }
 }

@@ -11,8 +11,11 @@ class Sale extends Model
 {
     use HasFactory;
 
+    /** Microsegundos: sale_date debe distinguirse del instante exacto de un cierre de caja. */
+    protected $dateFormat = 'Y-m-d H:i:s.u';
+
     protected $fillable = [
-        'digital_link_id', 'seller_id', 'price', 'sale_date', 'observation',
+        'digital_link_id', 'seller_id', 'price', 'sale_date', 'observation', 'receipt_path',
         'status', 'cancel_reason', 'cancelled_by', 'cancelled_at',
     ];
 
@@ -31,13 +34,14 @@ class Sale extends Model
         return $this->belongsTo(DigitalLink::class);
     }
 
+    /** withTrashed: si el vendedor ya fue eliminado, la venta sigue mostrando quién la hizo. */
     public function seller(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'seller_id');
+        return $this->belongsTo(User::class, 'seller_id')->withTrashed();
     }
 
     public function canceller(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'cancelled_by');
+        return $this->belongsTo(User::class, 'cancelled_by')->withTrashed();
     }
 }

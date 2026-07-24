@@ -8,13 +8,19 @@ use App\Models\AuditLog;
 use App\Models\DigitalLink;
 use App\Models\Sale;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 class SellLinkAction
 {
-    public function execute(DigitalLink $link, User $seller, float $price, ?string $observation): Sale
-    {
-        return DB::transaction(function () use ($link, $seller, $price, $observation) {
+    public function execute(
+        DigitalLink $link,
+        User $seller,
+        float $price,
+        ?string $observation,
+        ?UploadedFile $receipt = null,
+    ): Sale {
+        return DB::transaction(function () use ($link, $seller, $price, $observation, $receipt) {
             $freshLink = DigitalLink::whereKey($link->id)->lockForUpdate()->firstOrFail();
 
             if ($freshLink->isReservationExpired()) {
@@ -40,6 +46,7 @@ class SellLinkAction
                 'sale_date' => now(),
                 'observation' => $observation,
                 'status' => SaleStatus::Completed,
+                'receipt_path' => $receipt?->store('receipts/sales', config('filesystems.default')),
             ]);
 
             $freshLink->forceFill([

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CashClosingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\LinkController;
@@ -16,6 +17,7 @@ Route::post('/register', [AuthController::class, 'register'])->middleware('throt
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::put('/me', [AuthController::class, 'updateProfile']);
     Route::put('/me/password', [AuthController::class, 'updatePassword']);
 
     Route::get('/links', [LinkController::class, 'index']);
@@ -25,6 +27,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/sales', [SaleController::class, 'index']);
     Route::get('/sales/{sale}', [SaleController::class, 'show']);
+    Route::get('/sales/{sale}/receipt', [SaleController::class, 'receipt']);
+
+    Route::get('/cash-closings/current-period', [CashClosingController::class, 'currentPeriod']);
 
     Route::get('/expenses', [ExpenseController::class, 'index']);
     Route::post('/expenses', [ExpenseController::class, 'store']);
@@ -39,6 +44,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::get('/users', [UserController::class, 'index']);
         Route::post('/users', [UserController::class, 'store']);
+        Route::put('/users/{user}', [UserController::class, 'update']);
+        Route::delete('/users/{user}', [UserController::class, 'destroy']);
         Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive']);
         Route::patch('/users/{user}/reset-password', [UserController::class, 'resetPassword']);
 
@@ -51,5 +58,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/purchases', [PurchaseController::class, 'index']);
         Route::post('/purchases', [PurchaseController::class, 'store']);
         Route::get('/purchases/{purchase}/receipt', [PurchaseController::class, 'receipt']);
+
+        Route::get('/cash-closings', [CashClosingController::class, 'index']);
+        Route::post('/cash-closings', [CashClosingController::class, 'store']);
     });
 });

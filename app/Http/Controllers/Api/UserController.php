@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\ResetPasswordRequest;
 use App\Http\Requests\User\StoreUserRequest;
+use App\Http\Requests\User\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -30,6 +31,53 @@ class UserController extends Controller
         ]);
 
         return response()->json(new UserResource($user), 201);
+    }
+
+    public function update(UpdateUserRequest $request, User $user)
+    {
+        $data = $request->validated();
+
+        if ($request->user()->id === $user->id && $data['role'] !== $user->role->value) {
+            abort(422, 'No puedes cambiar tu propio rol.');
+        }
+
+        $user->update($data);
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'action' => 'user.updated',
+            'auditable_type' => User::class,
+            'auditable_id' => $user->id,
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        return new UserResource($user);
+    }
+
+    public function destroy(Request $request, User $user)
+    {
+        if ($user->id === $request->user()->id) {
+            abort(422, 'No puedes eliminar tu propia cuenta.');
+        }
+
+        if ($user->isAdmin()) {
+            abort(422, 'No se puede eliminar a un administrador.');
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
+
+        AuditLog::create([
+            'user_id' => $request->user()->id,
+            'action' => 'user.deleted',
+            'auditable_type' => User::class,
+            'auditable_id' => $user->id,
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        return response()->noContent();
     }
 
     public function toggleActive(Request $request, User $user)

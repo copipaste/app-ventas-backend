@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\DigitalLink;
+use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
@@ -102,6 +104,28 @@ it('logs out and revokes the current token', function () {
     expect($user->tokens()->count())->toBe(0);
 });
 
+it('lets a user update their own name and email', function () {
+    $user = User::factory()->create(['name' => 'Nombre Viejo']);
+
+    $response = $this->actingAs($user, 'sanctum')->putJson('/api/me', [
+        'name' => 'Nombre Nuevo',
+        'email' => 'nuevo-correo@ventasenlaces.local',
+    ]);
+
+    $response->assertOk()->assertJsonPath('name', 'Nombre Nuevo');
+    expect($user->fresh()->email)->toBe('nuevo-correo@ventasenlaces.local');
+});
+
+it('rejects updating the own profile with an email already used by another user', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    $this->actingAs($user, 'sanctum')->putJson('/api/me', [
+        'name' => $user->name,
+        'email' => $other->email,
+    ])->assertStatus(422);
+});
+
 it('changes the own password with the correct current password', function () {
     $user = User::factory()->create(['password' => bcrypt('old-password')]);
 
@@ -171,4 +195,77 @@ it('forbids a seller from managing users', function () {
     $this->actingAs($seller, 'sanctum')->postJson('/api/users', [
         'name' => 'X', 'email' => 'x@x.com', 'password' => 'password123', 'role' => 'seller',
     ])->assertStatus(403);
+});
+
+it('lets an admin update a user name, email and role', function () {
+    $admin = User::factory()->admin()->create();
+    $seller = User::factory()->create();
+
+    $response = $this->actingAs($admin, 'sanctum')->putJson("/api/users/{$seller->id}", [
+        'name' => 'Vendedor Actualizado',
+        'email' => $seller->email,
+        'role' => UserRole::Admin->value,
+    ]);
+
+    $response->assertOk()->assertJsonPath('name', 'Vendedor Actualizado');
+    expect($seller->fresh()->role)->toBe(UserRole::Admin);
+});
+
+it('blocks an admin from changing their own role through the update endpoint', function () {
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin, 'sanctum')->putJson("/api/users/{$admin->id}", [
+        'name' => $admin->name,
+        'email' => $admin->email,
+        'role' => UserRole::Seller->value,
+    ])->assertStatus(422);
+
+    expect($admin->fresh()->role)->toBe(UserRole::Admin);
+});
+
+it('lets an admin soft delete a seller and blocks their login afterwards', function () {
+    $admin = User::factory()->admin()->create();
+    $seller = User::factory()->create(['password' => bcrypt('secret123')]);
+    $seller->createToken('mobile');
+
+    $response = $this->actingAs($admin, 'sanctum')->deleteJson("/api/users/{$seller->id}");
+
+    $response->assertNoContent();
+    expect(User::find($seller->id))->toBeNull();
+    expect(User::withTrashed()->find($seller->id)->deleted_at)->not->toBeNull();
+    expect($seller->tokens()->count())->toBe(0);
+
+    $this->postJson('/api/login', ['email' => $seller->email, 'password' => 'secret123'])
+        ->assertStatus(422);
+});
+
+it('preserves the seller name on old sales after the seller is deleted', function () {
+    $admin = User::factory()->admin()->create();
+    $seller = User::factory()->create(['name' => 'Vendedor Historico']);
+    $link = DigitalLink::factory()->create(['created_by' => $admin->id]);
+    $sale = Sale::factory()->create(['digital_link_id' => $link->id, 'seller_id' => $seller->id]);
+
+    $this->actingAs($admin, 'sanctum')->deleteJson("/api/users/{$seller->id}")->assertNoContent();
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson("/api/sales/{$sale->id}");
+
+    $response->assertOk()->assertJsonPath('seller.name', 'Vendedor Historico');
+});
+
+it('blocks deleting an admin or your own account', function () {
+    $admin = User::factory()->admin()->create();
+    $otherAdmin = User::factory()->admin()->create();
+
+    $this->actingAs($admin, 'sanctum')->deleteJson("/api/users/{$otherAdmin->id}")->assertStatus(422);
+    $this->actingAs($admin, 'sanctum')->deleteJson("/api/users/{$admin->id}")->assertStatus(422);
+});
+
+it('forbids a seller from updating or deleting users', function () {
+    $seller = User::factory()->create();
+    $otherSeller = User::factory()->create();
+
+    $this->actingAs($seller, 'sanctum')->putJson("/api/users/{$otherSeller->id}", [
+        'name' => 'X', 'email' => $otherSeller->email, 'role' => 'seller',
+    ])->assertStatus(403);
+    $this->actingAs($seller, 'sanctum')->deleteJson("/api/users/{$otherSeller->id}")->assertStatus(403);
 });

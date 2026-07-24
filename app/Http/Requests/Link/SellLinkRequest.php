@@ -16,6 +16,7 @@ class SellLinkRequest extends FormRequest
         return [
             'price' => ['required', 'numeric', 'gt:0'],
             'observation' => ['nullable', 'string'],
+            'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ];
     }
 }

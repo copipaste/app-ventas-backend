@@ -35,19 +35,20 @@ class DigitalLink extends Model
         );
     }
 
+    /** withTrashed: si el creador ya fue eliminado, el enlace sigue mostrando quién lo creó. */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
     }
 
     public function seller(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'sold_by');
+        return $this->belongsTo(User::class, 'sold_by')->withTrashed();
     }
 
     public function reservedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reserved_by');
+        return $this->belongsTo(User::class, 'reserved_by')->withTrashed();
     }
 
     public function sale(): HasOne

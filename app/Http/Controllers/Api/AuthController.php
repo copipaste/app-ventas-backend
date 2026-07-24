@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
 use App\Models\AuditLog;
 use App\Models\User;
@@ -81,6 +82,13 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
+        return new UserResource($request->user());
+    }
+
+    public function updateProfile(UpdateProfileRequest $request)
+    {
+        $request->user()->update($request->validated());
+
         return new UserResource($request->user());
     }
 

@@ -2,10 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Sale;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-/** @mixin \App\Models\Sale */
+/** @mixin Sale */
 class SaleResource extends JsonResource
 {
     public function toArray(Request $request): array
@@ -15,6 +16,7 @@ class SaleResource extends JsonResource
             'price' => (float) $this->price,
             'sale_date' => $this->sale_date,
             'observation' => $this->observation,
+            'has_receipt' => ! empty($this->receipt_path),
             'status' => $this->status,
             'cancel_reason' => $this->cancel_reason,
             'cancelled_at' => $this->cancelled_at,

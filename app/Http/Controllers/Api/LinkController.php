@@ -105,7 +105,13 @@ class LinkController extends Controller
     {
         $data = $request->validated();
 
-        $sale = $action->execute($link, $request->user(), (float) $data['price'], $data['observation'] ?? null);
+        $sale = $action->execute(
+            $link,
+            $request->user(),
+            (float) $data['price'],
+            $data['observation'] ?? null,
+            $request->file('receipt'),
+        );
 
         return response()->json(new SaleResource($sale->load(['digitalLink', 'seller'])), 201);
     }

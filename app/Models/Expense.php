@@ -22,13 +22,14 @@ class Expense extends Model
         ];
     }
 
+    /** withTrashed: si el usuario ya fue eliminado, el gasto sigue mostrando quién lo registró. */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed();
     }
 }
