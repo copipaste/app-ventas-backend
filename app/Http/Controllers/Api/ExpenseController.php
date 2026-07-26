@@ -28,7 +28,24 @@ class ExpenseController extends Controller
             $query->where('user_id', $user->id);
         }
 
-        return ExpenseResource::collection($query->orderByDesc('expense_date')->get());
+        if ($from = $request->query('from')) {
+            $query->whereDate('expense_date', '>=', $from);
+        }
+
+        if ($to = $request->query('to')) {
+            $query->whereDate('expense_date', '<=', $to);
+        }
+
+        if ($search = $request->query('search')) {
+            $term = '%'.mb_strtolower($search).'%';
+            $query->where(function ($q) use ($term) {
+                $q->whereRaw('LOWER(concept) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(description) LIKE ?', [$term])
+                    ->orWhereHas('user', fn ($u) => $u->whereRaw('LOWER(name) LIKE ?', [$term]));
+            });
+        }
+
+        return ExpenseResource::collection($query->orderByDesc('expense_date')->paginate(20));
     }
 
     public function store(StoreExpenseRequest $request)

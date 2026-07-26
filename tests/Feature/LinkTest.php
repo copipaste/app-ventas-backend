@@ -13,7 +13,7 @@ it('lets a seller see only available links', function () {
     $response = $this->actingAs($seller, 'sanctum')->getJson('/api/links');
 
     $response->assertOk();
-    expect($response->json())->toHaveCount(2);
+    expect($response->json('data'))->toHaveCount(2);
 });
 
 it('lets an admin see all links regardless of state', function () {
@@ -24,7 +24,7 @@ it('lets an admin see all links regardless of state', function () {
     $response = $this->actingAs($admin, 'sanctum')->getJson('/api/links');
 
     $response->assertOk();
-    expect($response->json())->toHaveCount(3);
+    expect($response->json('data'))->toHaveCount(3);
 });
 
 it('auto-generates a sequential code for a new link', function () {
@@ -37,6 +37,28 @@ it('auto-generates a sequential code for a new link', function () {
 
     $response->assertCreated();
     expect($response->json('code'))->toMatch('/^CTA-\d{5}$/');
+});
+
+it('searches links by title', function () {
+    $admin = User::factory()->admin()->create();
+    DigitalLink::factory()->create(['title' => 'Curso de marketing']);
+    DigitalLink::factory()->create(['title' => 'Suscripción de streaming']);
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/links?search=marketing');
+
+    $response->assertOk();
+    expect($response->json('data'))->toHaveCount(1);
+});
+
+it('paginates links at 20 per page', function () {
+    $admin = User::factory()->admin()->create();
+    DigitalLink::factory()->count(25)->create();
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/links');
+
+    $response->assertOk();
+    expect($response->json('data'))->toHaveCount(20);
+    expect($response->json('meta.last_page'))->toBe(2);
 });
 
 it('forbids a seller from creating a link', function () {

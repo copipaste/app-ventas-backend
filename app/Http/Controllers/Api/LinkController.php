@@ -30,7 +30,20 @@ class LinkController extends Controller
             $query->visibleTo($request->user());
         }
 
-        return DigitalLinkResource::collection($query->orderByDesc('id')->get());
+        if ($search = $request->query('search')) {
+            $term = '%'.mb_strtolower($search).'%';
+            $query->where(function ($q) use ($term, $search) {
+                $q->whereRaw('LOWER(url) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(title) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(observation) LIKE ?', [$term]);
+
+                if (preg_match('/(\d+)/', $search, $matches)) {
+                    $q->orWhere('id', (int) $matches[1]);
+                }
+            });
+        }
+
+        return DigitalLinkResource::collection($query->orderByDesc('id')->paginate(20));
     }
 
     public function store(StoreLinkRequest $request)

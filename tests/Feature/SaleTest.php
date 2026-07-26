@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\DigitalLink;
 use App\Models\Sale;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -88,7 +89,31 @@ it('lets a seller see only their own sales', function () {
     $response = $this->actingAs($sellerA, 'sanctum')->getJson('/api/sales');
 
     $response->assertOk();
-    expect($response->json())->toHaveCount(1);
+    expect($response->json('data'))->toHaveCount(1);
+});
+
+it('searches sales by seller name', function () {
+    $admin = User::factory()->admin()->create();
+    $sellerA = User::factory()->create(['name' => 'Juana Perez']);
+    $sellerB = User::factory()->create(['name' => 'Carlos Gomez']);
+    Sale::factory()->create(['seller_id' => $sellerA->id]);
+    Sale::factory()->create(['seller_id' => $sellerB->id]);
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/sales?search=Juana');
+
+    $response->assertOk();
+    expect($response->json('data'))->toHaveCount(1);
+});
+
+it('paginates sales at 20 per page', function () {
+    $admin = User::factory()->admin()->create();
+    Sale::factory()->count(25)->create();
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/sales');
+
+    $response->assertOk();
+    expect($response->json('data'))->toHaveCount(20);
+    expect($response->json('meta.last_page'))->toBe(2);
 });
 
 it('forbids a seller from viewing another sellers sale', function () {
@@ -129,6 +154,37 @@ it('forbids a seller from cancelling a sale', function () {
     $this->actingAs($seller, 'sanctum')->postJson("/api/sales/{$sale->id}/cancel", [
         'reason' => 'Intento no autorizado',
     ])->assertStatus(403);
+});
+
+it('lets a link be sold again after its previous sale for it was cancelled', function () {
+    $admin = User::factory()->admin()->create();
+    $link = DigitalLink::factory()->create();
+
+    $firstSale = $this->actingAs($admin, 'sanctum')->postJson("/api/links/{$link->id}/sell", ['price' => 70]);
+    $firstSale->assertCreated();
+
+    $sale = Sale::where('digital_link_id', $link->id)->firstOrFail();
+    $this->actingAs($admin, 'sanctum')->postJson("/api/sales/{$sale->id}/cancel", [
+        'reason' => 'No vendio',
+    ])->assertOk();
+
+    expect($link->fresh()->state)->toBe(LinkState::Available);
+
+    $seller = User::factory()->create();
+    $secondSale = $this->actingAs($seller, 'sanctum')->postJson("/api/links/{$link->id}/sell", ['price' => 100]);
+
+    $secondSale->assertCreated();
+    expect($link->fresh()->state)->toBe(LinkState::Sold);
+    expect($link->fresh()->sold_by)->toBe($seller->id);
+    expect(Sale::where('digital_link_id', $link->id)->count())->toBe(2);
+});
+
+it('still blocks two completed sales existing at once for the same link at the database level', function () {
+    $link = DigitalLink::factory()->create();
+    Sale::factory()->create(['digital_link_id' => $link->id, 'status' => SaleStatus::Completed]);
+
+    expect(fn () => Sale::factory()->create(['digital_link_id' => $link->id, 'status' => SaleStatus::Completed]))
+        ->toThrow(QueryException::class);
 });
 
 it('blocks cancelling a sale that was already cancelled', function () {

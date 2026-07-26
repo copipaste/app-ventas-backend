@@ -96,7 +96,7 @@ it('shows a seller their own reserved link but hides links reserved by others', 
     $response = $this->actingAs($sellerA, 'sanctum')->getJson('/api/links');
 
     $response->assertOk();
-    expect($response->json())->toHaveCount(2);
+    expect($response->json('data'))->toHaveCount(2);
 });
 
 it('releases expired reservations back to available', function () {

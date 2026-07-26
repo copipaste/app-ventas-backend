@@ -73,12 +73,18 @@ class DashboardController extends Controller
         $estimatedProfit = $totalIncome - $totalExpenses - $totalPurchases;
         $partnersCount = max(1, User::where('is_active', true)->count());
 
+        $myTotalSold = (float) (clone $completed)->where('sale_date', '>=', $periodStart->format('Y-m-d H:i:s.u'))->sum('price');
+        $myExpensesTotal = (float) Expense::where('user_id', $userId)->where('expense_date', '>=', $periodStart->toDateString())->sum('amount');
+        $myPurchasesTotal = (float) Purchase::where('responsible_user_id', $userId)->where('purchase_date', '>=', $periodStart->toDateString())->sum('amount');
+
         return [
             'current_period_start' => $periodStart->toDateString(),
             'my_sales_today' => (float) (clone $completed)->whereDate('sale_date', now()->toDateString())->sum('price'),
             'my_sales_month' => (float) (clone $completed)->whereBetween('sale_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('price'),
-            'my_total_sold' => (float) (clone $completed)->where('sale_date', '>=', $periodStart->format('Y-m-d H:i:s.u'))->sum('price'),
-            'my_expenses_total' => (float) Expense::where('user_id', $userId)->where('expense_date', '>=', $periodStart->toDateString())->sum('amount'),
+            'my_total_sold' => $myTotalSold,
+            'my_expenses_total' => $myExpensesTotal,
+            'my_purchases_total' => $myPurchasesTotal,
+            'my_cash_balance' => round($myTotalSold - $myExpensesTotal - $myPurchasesTotal, 2),
             'my_estimated_balance' => round($estimatedProfit / $partnersCount, 2),
             'my_recent_sales' => SaleResource::collection(
                 Sale::with(['digitalLink', 'seller'])->where('seller_id', $userId)->orderByDesc('sale_date')->limit(5)->get()

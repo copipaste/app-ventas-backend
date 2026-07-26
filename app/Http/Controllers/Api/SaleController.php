@@ -35,7 +35,22 @@ class SaleController extends Controller
             $query->whereDate('sale_date', '<=', $to);
         }
 
-        return SaleResource::collection($query->orderByDesc('sale_date')->get());
+        if ($search = $request->query('search')) {
+            $term = '%'.mb_strtolower($search).'%';
+            $query->where(function ($q) use ($term, $search) {
+                $q->whereRaw('LOWER(observation) LIKE ?', [$term])
+                    ->orWhereHas('seller', fn ($u) => $u->whereRaw('LOWER(name) LIKE ?', [$term]))
+                    ->orWhereHas('digitalLink', function ($l) use ($term, $search) {
+                        $l->whereRaw('LOWER(url) LIKE ?', [$term])->orWhereRaw('LOWER(title) LIKE ?', [$term]);
+
+                        if (preg_match('/(\d+)/', $search, $matches)) {
+                            $l->orWhere('id', (int) $matches[1]);
+                        }
+                    });
+            });
+        }
+
+        return SaleResource::collection($query->orderByDesc('sale_date')->paginate(20));
     }
 
     public function show(Request $request, Sale $sale)

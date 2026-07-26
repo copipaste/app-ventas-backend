@@ -57,6 +57,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/purchases', [PurchaseController::class, 'index']);
         Route::post('/purchases', [PurchaseController::class, 'store']);
+        Route::put('/purchases/{purchase}', [PurchaseController::class, 'update']);
+        Route::delete('/purchases/{purchase}', [PurchaseController::class, 'destroy']);
         Route::get('/purchases/{purchase}/receipt', [PurchaseController::class, 'receipt']);
 
         Route::get('/cash-closings', [CashClosingController::class, 'index']);

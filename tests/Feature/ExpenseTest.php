@@ -14,7 +14,7 @@ it('lets a seller see only their own expenses', function () {
     $response = $this->actingAs($sellerA, 'sanctum')->getJson('/api/expenses');
 
     $response->assertOk();
-    expect($response->json())->toHaveCount(1);
+    expect($response->json('data'))->toHaveCount(1);
 });
 
 it('lets an admin see all expenses', function () {
@@ -24,7 +24,7 @@ it('lets an admin see all expenses', function () {
     $response = $this->actingAs($admin, 'sanctum')->getJson('/api/expenses');
 
     $response->assertOk();
-    expect($response->json())->toHaveCount(2);
+    expect($response->json('data'))->toHaveCount(2);
 });
 
 it('registers an expense for the authenticated user', function () {
@@ -82,6 +82,40 @@ it('rejects a receipt with an invalid file type', function () {
         'concept' => 'Compra',
         'receipt' => UploadedFile::fake()->create('script.exe', 10),
     ])->assertStatus(422);
+});
+
+it('filters expenses by a date range', function () {
+    $admin = User::factory()->admin()->create();
+    Expense::factory()->create(['expense_date' => '2026-01-05']);
+    Expense::factory()->create(['expense_date' => '2026-02-10']);
+    Expense::factory()->create(['expense_date' => '2026-03-20']);
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/expenses?from=2026-02-01&to=2026-02-28');
+
+    $response->assertOk();
+    expect($response->json('data'))->toHaveCount(1);
+});
+
+it('searches expenses by concept', function () {
+    $admin = User::factory()->admin()->create();
+    Expense::factory()->create(['concept' => 'Hosting mensual']);
+    Expense::factory()->create(['concept' => 'Dominio anual']);
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/expenses?search=hosting');
+
+    $response->assertOk();
+    expect($response->json('data'))->toHaveCount(1);
+});
+
+it('paginates expenses at 20 per page', function () {
+    $admin = User::factory()->admin()->create();
+    Expense::factory()->count(25)->create();
+
+    $response = $this->actingAs($admin, 'sanctum')->getJson('/api/expenses');
+
+    $response->assertOk();
+    expect($response->json('data'))->toHaveCount(20);
+    expect($response->json('meta.last_page'))->toBe(2);
 });
 
 it('forbids a seller from deleting another sellers expense', function () {

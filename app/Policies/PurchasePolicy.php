@@ -21,4 +21,14 @@ class PurchasePolicy
     {
         return $user->isAdmin();
     }
+
+    public function update(User $user, Purchase $purchase): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function delete(User $user, Purchase $purchase): bool
+    {
+        return $user->isAdmin();
+    }
 }

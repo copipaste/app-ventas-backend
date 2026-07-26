@@ -62,8 +62,26 @@ it('gives a seller their own dashboard shape without admin-wide fields', functio
 
     expect($data['my_total_sold'])->toEqual(100.0);
     expect($data['my_expenses_total'])->toEqual(20.0);
+    expect($data['my_purchases_total'])->toEqual(0.0);
+    // Vendió 100, gastó 20 y no compró nada: le queda 80 en caja.
+    expect($data['my_cash_balance'])->toEqual(80.0);
     expect($data['my_estimated_balance'])->toEqual(30.0);
     expect($data)->not->toHaveKey('total_expenses');
+});
+
+it('reports a negative cash balance when a seller spent more than they sold', function () {
+    $fixture = seedDashboardFixture();
+
+    Expense::factory()->create(['user_id' => $fixture['sellerA']->id, 'created_by' => $fixture['sellerA']->id, 'amount' => 90]);
+    Purchase::factory()->create(['amount' => 15, 'responsible_user_id' => $fixture['sellerA']->id]);
+
+    $response = $this->actingAs($fixture['sellerA'], 'sanctum')->getJson('/api/dashboard');
+
+    $response->assertOk();
+    $data = $response->json();
+
+    // Vendió 100, gastó 20 + 90 = 110 y compró 15: 100 - 110 - 15 = -25.
+    expect($data['my_cash_balance'])->toEqual(-25.0);
 });
 
 it('filters sales and expenses reports by date range and ownership', function () {

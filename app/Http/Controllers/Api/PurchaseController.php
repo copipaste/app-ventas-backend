@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Concerns\HandlesReceipts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Purchase\StorePurchaseRequest;
+use App\Http\Requests\Purchase\UpdatePurchaseRequest;
 use App\Http\Resources\PurchaseResource;
 use App\Models\Purchase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class PurchaseController extends Controller
 {
@@ -17,9 +19,18 @@ class PurchaseController extends Controller
     {
         $this->authorize('viewAny', Purchase::class);
 
-        return PurchaseResource::collection(
-            Purchase::with('responsible')->orderByDesc('purchase_date')->get()
-        );
+        $query = Purchase::with('responsible');
+
+        if ($search = $request->query('search')) {
+            $term = '%'.mb_strtolower($search).'%';
+            $query->where(function ($q) use ($term) {
+                $q->whereRaw('LOWER(concept) LIKE ?', [$term])
+                    ->orWhereRaw('LOWER(description) LIKE ?', [$term])
+                    ->orWhereHas('responsible', fn ($u) => $u->whereRaw('LOWER(name) LIKE ?', [$term]));
+            });
+        }
+
+        return PurchaseResource::collection($query->orderByDesc('purchase_date')->paginate(20));
     }
 
     public function store(StorePurchaseRequest $request)
@@ -38,6 +49,28 @@ class PurchaseController extends Controller
         ]);
 
         return response()->json(new PurchaseResource($purchase->load('responsible')), 201);
+    }
+
+    public function update(UpdatePurchaseRequest $request, Purchase $purchase)
+    {
+        $this->authorize('update', $purchase);
+
+        $purchase->update($request->validated());
+
+        return new PurchaseResource($purchase->load('responsible'));
+    }
+
+    public function destroy(Request $request, Purchase $purchase)
+    {
+        $this->authorize('delete', $purchase);
+
+        if ($purchase->receipt_path) {
+            Storage::disk(config('filesystems.default'))->delete($purchase->receipt_path);
+        }
+
+        $purchase->delete();
+
+        return response()->noContent();
     }
 
     public function receipt(Request $request, Purchase $purchase)
