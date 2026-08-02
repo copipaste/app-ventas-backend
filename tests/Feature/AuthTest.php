@@ -52,7 +52,7 @@ it('logs in with valid credentials', function () {
     $user = User::factory()->create(['password' => bcrypt('secret123')]);
 
     $response = $this->postJson('/api/login', [
-        'email' => $user->email,
+        'login' => $user->email,
         'password' => 'secret123',
     ]);
 
@@ -64,7 +64,7 @@ it('rejects login with wrong password', function () {
     $user = User::factory()->create(['password' => bcrypt('secret123')]);
 
     $response = $this->postJson('/api/login', [
-        'email' => $user->email,
+        'login' => $user->email,
         'password' => 'wrong-password',
     ]);
 
@@ -75,7 +75,7 @@ it('rejects login for a deactivated user', function () {
     $user = User::factory()->inactive()->create(['password' => bcrypt('secret123')]);
 
     $response = $this->postJson('/api/login', [
-        'email' => $user->email,
+        'login' => $user->email,
         'password' => 'secret123',
     ]);
 

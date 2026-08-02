@@ -48,18 +48,21 @@ class AuthController extends Controller
     public function login(LoginRequest $request)
     {
         $credentials = $request->validated();
+        $login = $credentials['login'];
 
-        $user = User::where('email', $credentials['email'])->first();
+        $user = User::where('email', $login)
+            ->orWhere('name', $login)
+            ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
-                'email' => ['Las credenciales no coinciden con ningún registro.'],
+                'login' => ['Las credenciales no coinciden con ningún registro.'],
             ]);
         }
 
         if (! $user->is_active) {
             throw ValidationException::withMessages([
-                'email' => ['Esta cuenta está desactivada. Contacta al administrador.'],
+                'login' => ['Esta cuenta está desactivada. Contacta al administrador.'],
             ]);
         }
 

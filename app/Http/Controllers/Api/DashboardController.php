@@ -42,10 +42,8 @@ class DashboardController extends Controller
             'sold_links_count' => DigitalLink::where('state', LinkState::Sold)->count(),
             'total_sold_today' => (float) Sale::where('status', SaleStatus::Completed)
                 ->whereDate('sale_date', now()->toDateString())->sum('price'),
-            'total_sold_week' => (float) Sale::where('status', SaleStatus::Completed)
-                ->whereBetween('sale_date', [now()->startOfWeek(), now()->endOfWeek()])->sum('price'),
-            'total_sold_month' => (float) Sale::where('status', SaleStatus::Completed)
-                ->whereBetween('sale_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('price'),
+            'total_sold_period' => (float) Sale::where('status', SaleStatus::Completed)
+                ->where('sale_date', '>=', $periodStart->format('Y-m-d H:i:s.u'))->sum('price'),
             'sales_by_seller' => $this->salesBySeller($periodStart),
             'expenses_by_person' => $this->expensesByPerson($periodStart),
             'total_expenses' => $totalExpenses,
@@ -80,7 +78,6 @@ class DashboardController extends Controller
         return [
             'current_period_start' => $periodStart->toDateString(),
             'my_sales_today' => (float) (clone $completed)->whereDate('sale_date', now()->toDateString())->sum('price'),
-            'my_sales_month' => (float) (clone $completed)->whereBetween('sale_date', [now()->startOfMonth(), now()->endOfMonth()])->sum('price'),
             'my_total_sold' => $myTotalSold,
             'my_expenses_total' => $myExpensesTotal,
             'my_purchases_total' => $myPurchasesTotal,

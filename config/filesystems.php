@@ -1,5 +1,13 @@
 <?php
 
+// El dashboard de Heroku puede quitar el 'https://' de las URLs al guardarlas.
+// Este bloque lo restaura automáticamente para que el disco S3/B2 funcione
+// independientemente de cómo esté guardada la variable.
+$s3Endpoint = env('AWS_ENDPOINT');
+if ($s3Endpoint && ! str_starts_with($s3Endpoint, 'http')) {
+    $s3Endpoint = 'https://' . $s3Endpoint;
+}
+
 return [
 
     /*
@@ -54,10 +62,10 @@ return [
             'region' => env('AWS_DEFAULT_REGION'),
             'bucket' => env('AWS_BUCKET'),
             'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
+            'endpoint' => $s3Endpoint,
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
-            'report' => false,
+            'report' => true, // ← permite ver errores de S3/B2 en los logs de Heroku
         ],
 
     ],

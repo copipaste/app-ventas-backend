@@ -43,7 +43,7 @@ class LinkController extends Controller
             });
         }
 
-        return DigitalLinkResource::collection($query->orderByDesc('id')->paginate(20));
+        return DigitalLinkResource::collection($query->orderBy('id')->paginate(20));
     }
 
     public function store(StoreLinkRequest $request)
