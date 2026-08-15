@@ -46,4 +46,15 @@ class CashClosingController extends Controller
             'period_start' => CreateCashClosingAction::periodStart()->toDateString(),
         ]);
     }
+
+    /**
+     * Preview del cierre que se haría ahora: totales globales + desglose por vendedor.
+     * Solo admin. No persiste nada.
+     */
+    public function preview(Request $request, CreateCashClosingAction $action)
+    {
+        $this->authorize('create', CashClosing::class);
+
+        return response()->json($action->preview());
+    }
 }

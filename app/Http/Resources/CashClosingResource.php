@@ -22,7 +22,8 @@ class CashClosingResource extends JsonResource
             'partners_count' => $this->partners_count,
             'profit_per_partner' => (float) $this->profit_per_partner,
             'notes' => $this->notes,
-            'closed_by' => $this->whenLoaded('closer', fn() => [
+            'seller_breakdown' => $this->seller_breakdown ?? [],
+            'closed_by' => $this->whenLoaded('closer', fn () => [
                 'id' => $this->closer->id,
                 'name' => $this->closer->name,
             ]),

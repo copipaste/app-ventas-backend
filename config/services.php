@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'gemini_offer' => [
+        'key' => env('GEMINI_OFFER_API_KEY'),
+        'base_url' => 'https://api.geminioffer.web.id/api/v1',
+        'webhook_secret' => env('GEMINI_OFFER_WEBHOOK_SECRET'),
+    ],
+
 ];

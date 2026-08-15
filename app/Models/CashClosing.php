@@ -14,7 +14,7 @@ class CashClosing extends Model
 
     protected $fillable = [
         'period_start', 'period_end', 'total_sales', 'total_expenses', 'total_purchases',
-        'net_profit', 'partners_count', 'profit_per_partner', 'closed_by', 'notes',
+        'net_profit', 'partners_count', 'profit_per_partner', 'seller_breakdown', 'closed_by', 'notes',
     ];
 
     protected function casts(): array
@@ -27,6 +27,7 @@ class CashClosing extends Model
             'total_purchases' => 'decimal:2',
             'net_profit' => 'decimal:2',
             'profit_per_partner' => 'decimal:2',
+            'seller_breakdown' => 'array',
         ];
     }
 

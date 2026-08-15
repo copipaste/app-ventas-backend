@@ -4,12 +4,17 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CashClosingController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExpenseController;
+use App\Http\Controllers\Api\GeminiOrderController;
+use App\Http\Controllers\Api\GeminiWebhookController;
 use App\Http\Controllers\Api\LinkController;
 use App\Http\Controllers\Api\PurchaseController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
+
+// Webhook de GeminiOffer — sin auth, verificación via HMAC-SHA256
+Route::post('/gemini-webhook', GeminiWebhookController::class);
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
@@ -62,6 +67,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/purchases/{purchase}/receipt', [PurchaseController::class, 'receipt']);
 
         Route::get('/cash-closings', [CashClosingController::class, 'index']);
+        Route::get('/cash-closings/preview', [CashClosingController::class, 'preview']);
         Route::post('/cash-closings', [CashClosingController::class, 'store']);
+
+        Route::get('/gemini/balance', [GeminiOrderController::class, 'balance']);
+        Route::get('/gemini/stats', [GeminiOrderController::class, 'stats']);
+        Route::get('/gemini/history', [GeminiOrderController::class, 'history']);
+        Route::post('/gemini/orders', [GeminiOrderController::class, 'store']);
+        Route::post('/gemini/sync', [GeminiOrderController::class, 'sync']);
+        Route::get('/gemini/orders/{geminiOrder}', [GeminiOrderController::class, 'show']);
     });
 });
