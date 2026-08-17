@@ -82,7 +82,13 @@ class GeminiOrderController extends Controller
             $results = [];
 
             foreach ($order->task_ids as $taskId) {
-                $results[] = $this->gemini->getOrder($taskId);
+                try {
+                    $results[] = $this->gemini->getOrder($taskId);
+                } catch (\RuntimeException $e) {
+                    // Task no encontrado en la API (ej: task_id de sandbox consultado con clave live).
+                    // Lo tratamos como fallido para que la orden se cierre correctamente.
+                    $results[] = ['status' => 'failed', 'error_code' => 'TASK_NOT_FOUND'];
+                }
             }
 
             $allTerminal = collect($results)->every(
@@ -181,7 +187,12 @@ class GeminiOrderController extends Controller
         // Consultar cada task_id individualmente.
         $results = [];
         foreach ($geminiOrder->task_ids as $taskId) {
-            $results[] = $this->gemini->getOrder($taskId);
+            try {
+                $results[] = $this->gemini->getOrder($taskId);
+            } catch (\RuntimeException $e) {
+                // Task no encontrado en la API (ej: task_id de sandbox con clave live).
+                $results[] = ['status' => 'failed', 'error_code' => 'TASK_NOT_FOUND'];
+            }
         }
 
         $allTerminal = collect($results)->every(
